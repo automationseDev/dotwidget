@@ -25,13 +25,19 @@ final class Prefs {
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
         if(raw==null) throw new IOException("画像を読み込めません");
+        saveBitmap(raw,avatarFile(c));
+    }
+    static File candidateFile(Context c){return new File(c.getFilesDir(),"notification_avatar_candidate.png");}
+    static Bitmap candidate(Context c){return BitmapFactory.decodeFile(candidateFile(c).getAbsolutePath());}
+    static void clearCandidate(Context c){new android.util.AtomicFile(candidateFile(c)).delete();}
+    static void saveBitmap(Bitmap raw, File destination) throws IOException {
         int d=Math.min(raw.getWidth(),raw.getHeight());
         Bitmap out=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(out);
         Path path=new Path(); path.addCircle(96,96,96,Path.Direction.CW); canvas.clipPath(path);
         int x=(raw.getWidth()-d)/2, y=(raw.getHeight()-d)/2;
         canvas.drawBitmap(raw,new Rect(x,y,x+d,y+d),new Rect(0,0,192,192),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
-        android.util.AtomicFile file=new android.util.AtomicFile(avatarFile(c));
+        android.util.AtomicFile file=new android.util.AtomicFile(destination);
         FileOutputStream stream=file.startWrite();
         try { if(!out.compress(Bitmap.CompressFormat.PNG,100,stream)) throw new IOException("保存失敗"); file.finishWrite(stream); }
         catch(IOException|RuntimeException e){ file.failWrite(stream); throw e; }

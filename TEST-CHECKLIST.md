@@ -6,3 +6,8 @@
 - [ ] Change image, theme and display name; verify persistence
 - [ ] Enable notification access only when desired; verify filter, clear and disable
 - [ ] Reboot and verify widgets
+- [ ] Share avatar from gallery and confirm or cancel
+- [ ] Enable avatar capture independently of text preview; inspect real Dot notification candidate
+- [ ] Confirm no candidate for notifications without usable image
+- [ ] Disable capture and verify candidate is removed
+- [ ] Verify stable signed APK; install next higher version over previous stable version and retain settings/widgets

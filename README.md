@@ -1,20 +1,28 @@
-# Dot Widget v0.1.0
+# Dot Widget v0.2.0
 
-ChatGPTのDot（初期表示名 Lunoa）をAndroidホーム画面から開く非公式・独立アプリです。Android 9以上。OpenAI APIキー不要。
+非公式の Android 9+ ホーム画面用 Dots ウィジェット。APIキー不要。外部送信なし。
 
-## インストール
-[Releases](https://github.com/automationseDev/dotwidget/releases) から APK を取得し、端末にインストール。設定画面で起動テストを行い、ホーム画面にウィジェットを追加してください。
+[Releases](https://github.com/automationseDev/dotwidget/releases) から APK を取得します。
 
-- 1×1、2×2、4×2のリサイズ対応ウィジェット
-- 表示名、画像、4テーマ、起動URLの変更
-- ChatGPTの通知をキーワードで絞り込む任意の通知プレビュー（初期OFF）
-- 設定・画像・通知は端末内に保存、外部送信なし
-- Dots直接起動は非公式であり、実機確認が必要。失敗時は通常リンクを開きます。
-- 音声・タスク進捗・会話APIは未対応。
+- 1×1、2×2、4×2、リサイズ、名前とテーマ変更。
+- 画像選択・Androidの画像共有・通知画像候補（初期OFF、手動確認して採用）。
+- 通知の本文プレビューも初期OFF。ChatGPTパッケージ名と設定キーワードに一致する場合のみ端末内に保存。
+- 公式のDots画像取得APIは未確認。通知画像は実際のDot画像とは限りません。スクリーンショットをギャラリーで切り抜いて共有する方法も使用できます。
+- Dots直接起動は実機検証が必要。音声、会話、タスク進捗APIは未対応。
+
+## 永続署名の初期設定（1回のみ）
+
+Linux / WSL で GitHub CLI (gh)、JDK 17、openssl、coreutils を準備し、リポジトリへの管理権限を持つアカウントで `gh auth login` を行ってください。
+
+```bash
+git clone https://github.com/automationseDev/dotwidget.git
+cd dotwidget
+bash tools/setup-signing.sh
+```
+
+鍵とパスワードはデフォルトで `~/.local/share/dotwidget-signing/` に生成され、GitHub Secrets に登録されます。公開リポジトリに鍵をコミットしないでください。別途暗号化バックアップを保存してください。既存の完全なSecretsは上書きしません。設定完了後は Actions が正式署名APKをビルドし、証明書と前回リリースのversionCodeを検証して公開します。鍵未設定時はコンパイル・Lintのみ行い、APKを公開しません。
+
+v0.1.0は一時デバッグ鍵で署名したプレリリースであり、新しい鍵との互換性はありません。既に初版を入れている場合はv0.2.0で一度だけアンインストールが必要です（設定・ウィジェット配置は失われます）。以降はApplication ID、署名、versionCodeの単調増加を維持し、上書き更新します。正式署名の実機検証は未実施です。
 
 ## Build
-JDK 17、Android SDK 35、Gradle 8.9。
-`gradle :app:assembleDebug :app:lintDebug`
-Actions で APK を生成し、署名検証後にプレリリースを作成します。初版はデバッグ署名です。将来のビルドとは署名が異なる可能性があるため、正式配布前に継続用署名鍵を設定してください。
-
-非公式アプリ。OpenAIとは無関係です。
+JDK17、Android SDK35、Gradle8.9: `gradle :app:assembleRelease :app:lintRelease`

@@ -1,5 +1,10 @@
 package net.automationse.dotwidget;
 import android.app.Notification;
+import android.app.Person;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.app.NotificationManager;
 import android.content.*;
 import android.os.Bundle;
@@ -11,7 +16,10 @@ public class DotNotificationService extends NotificationListenerService {
         return c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(c,DotNotificationService.class));
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
-        if(!"com.openai.chatgpt".equals(sbn.getPackageName()) || !Prefs.get(this).getBoolean("notices",false)) return;
+        if(!"com.openai.chatgpt".equals(sbn.getPackageName())) return;
+        boolean preview=Prefs.get(this).getBoolean("notices",false);
+        boolean capture=Prefs.get(this).getBoolean("avatar_capture",false);
+        if(!preview&&!capture)return;
         Notification n=sbn.getNotification();
         if((n.flags & Notification.FLAG_GROUP_SUMMARY)!=0 || n.extras==null) return;
         Bundle e=n.extras;
@@ -23,10 +31,37 @@ public class DotNotificationService extends NotificationListenerService {
         String text=(title+(body.isEmpty()?"":"："+body)).trim();
         if(text.isEmpty()) return;
         if(text.length()>300)text=text.substring(0,300);
-        Prefs.get(this).edit().putString("notice",text).putLong("notice_at",sbn.getPostTime()).apply();
+        if(preview)Prefs.get(this).edit().putString("notice",text).putLong("notice_at",sbn.getPostTime()).apply();
+        if(capture)captureCandidate(n,match);
         WidgetBase.refresh(this);
     }
+    private void captureCandidate(Notification n,String match){
+        try{
+            Icon icon=null;
+            Notification.MessagingStyle style=Notification.MessagingStyle.extractMessagingStyleFromNotification(n);
+            if(style!=null){
+                for(Notification.MessagingStyle.Message message:style.getMessages()){
+                    Person sender=message.getSenderPerson();
+                    if(sender!=null && sender.getName()!=null && sender.getName().toString().toLowerCase(Locale.ROOT).contains(match.toLowerCase(Locale.ROOT)) && sender.getIcon()!=null)icon=sender.getIcon();
+                }
+            }
+            if(icon==null)icon=n.getLargeIcon();
+            if(icon==null)return;
+            Drawable image=icon.loadDrawable(this);
+            if(image==null)return;
+            Bitmap bitmap=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(bitmap);
+            int w=image.getIntrinsicWidth(),h=image.getIntrinsicHeight();
+            if(w>0&&h>0){
+                float scale=Math.min(192f/w,192f/h);
+                int dw=Math.max(1,Math.round(w*scale)),dh=Math.max(1,Math.round(h*scale));
+                image.setBounds((192-dw)/2,(192-dh)/2,(192+dw)/2,(192+dh)/2);
+            }else image.setBounds(0,0,192,192);
+            image.draw(canvas);
+            Prefs.saveBitmap(bitmap,Prefs.candidateFile(this));
+        }catch(Exception ignored){/* No usable image in this notification. */}
+    }
     @Override public void onListenerConnected(){ WidgetBase.refresh(this); }
-    @Override public void onListenerDisconnected(){ Prefs.clearNotice(this); WidgetBase.refresh(this); }
+    @Override public void onListenerDisconnected(){ Prefs.clearNotice(this); Prefs.clearCandidate(this); WidgetBase.refresh(this); }
     private static String str(CharSequence s){return s==null?"":s.toString();}
 }
