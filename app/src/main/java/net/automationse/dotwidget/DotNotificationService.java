@@ -38,9 +38,8 @@ public class DotNotificationService extends NotificationListenerService {
     private void captureCandidate(Notification n,String match){
         try{
             Icon icon=null;
-            Notification.MessagingStyle style=Notification.MessagingStyle.extractMessagingStyleFromNotification(n);
-            if(style!=null){
-                for(Notification.MessagingStyle.Message message:style.getMessages()){
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                for(Notification.MessagingStyle.Message message:Notification.MessagingStyle.Message.getMessagesFromBundleArray(n.extras.getParcelableArray(Notification.EXTRA_MESSAGES))){
                     Person sender=message.getSenderPerson();
                     if(sender!=null && sender.getName()!=null && sender.getName().toString().toLowerCase(Locale.ROOT).contains(match.toLowerCase(Locale.ROOT)) && sender.getIcon()!=null)icon=sender.getIcon();
                 }
