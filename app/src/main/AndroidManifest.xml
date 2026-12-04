@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries><package android:name="com.openai.chatgpt"/></queries>
+  <application android:label="Dot Widget" android:icon="@drawable/orb" android:theme="@style/AppTheme" android:allowBackup="false" android:supportsRtl="true">
+    <activity android:name=".SettingsActivity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <activity android:name=".OpenDotActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay"/>
+    <receiver android:name=".MiniWidget" android:label="Dot Widget 1×1" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/mini_widget"/>
+    </receiver>
+    <receiver android:name=".CompactWidget" android:label="Dot Widget 2×2" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/compact_widget"/>
+    </receiver>
+    <receiver android:name=".DashboardWidget" android:label="Dot Widget 4×2" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/dashboard_widget"/>
+    </receiver>
+    <service android:name=".DotNotificationService" android:label="Dot Widget 通知連携" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
+  </application>
+</manifest>

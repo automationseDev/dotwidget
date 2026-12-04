@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="8dp" android:background="@drawable/bg_violet">
+ <ImageView android:id="@id/avatar" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:src="@drawable/orb" android:contentDescription="Dotを開く"/>
+ <TextView android:id="@id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Lunoa" android:textSize="17sp" android:textStyle="bold" android:textColor="#FFFFFF" android:singleLine="true" android:ellipsize="end"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
+  <TextView android:id="@+id/chat" android:layout_width="0dp" android:layout_weight="1" android:layout_height="36dp" android:gravity="center" android:text="開く ↗" android:textColor="#C5B5FF" android:textSize="13sp"/>
+  <TextView android:id="@+id/settings" android:layout_width="40dp" android:layout_height="36dp" android:gravity="center" android:text="⚙" android:textColor="#C5B5FF" android:textSize="20sp" android:contentDescription="設定"/>
+ </LinearLayout>
+</LinearLayout>
