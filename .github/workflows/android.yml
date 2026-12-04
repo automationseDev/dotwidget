@@ -28,24 +28,81 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - name: Verify APK and prepare assets
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/DotWidget-v0.1.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/DotWidget-v0.1.0.apk
-          (cd dist && sha256sum DotWidget-v0.1.0.apk > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DotWidget-v0.1.0
-          path: dist/
-          if-no-files-found: error
-      - name: Publish test release
+      - run: gradle --no-daemon :app:assembleRelease :app:lintRelease
+      - name: Check signing configuration
+        id: signing
         env:
+          KEYSTORE_BASE64: ${{ secrets.DOTWIDGET_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DOTWIDGET_STORE_PASSWORD }}
+          CERT_SHA256: ${{ secrets.DOTWIDGET_CERT_SHA256 }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$STORE_PASSWORD" && -n "$CERT_SHA256" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$KEYSTORE_BASE64" && -z "$STORE_PASSWORD" && -z "$CERT_SHA256" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing not configured; compilation and lint only. No installable APK will be published."
+          else
+            echo "::error::Incomplete signing secrets. Run tools/setup-signing.sh."
+            exit 1
+          fi
+      - name: Sign and verify permanent release APK
+        if: steps.signing.outputs.ready == 'true'
+        id: apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DOTWIDGET_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DOTWIDGET_STORE_PASSWORD }}
+          CERT_SHA256: ${{ secrets.DOTWIDGET_CERT_SHA256 }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.1.0 >/dev/null 2>&1; then
-            echo "Release already exists; not replacing its signed APK."
-          else
-            gh release create v0.1.0 dist/* --target "$GITHUB_SHA" --title "Dot Widget v0.1.0" --prerelease --notes "Initial test APK (debug signed). Dots deep link and notification behavior require device verification. Future builds may use a different signing key."
+          set -euo pipefail
+          umask 077
+          key="$(mktemp)"
+          aligned="$(mktemp)"
+          prevdir="$(mktemp -d)"
+          trap 'rm -f "$key" "$aligned"; rm -rf "$prevdir"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          source=app/build/outputs/apk/release/app-release-unsigned.apk
+          badging=$("$tools/aapt" dump badging "$source")
+          version=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" <<< "$badging")
+          code=$(sed -n "s/^package: .*versionCode='\([^']*\)'.*/\1/p" <<< "$badging")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          tag="v$version"
+          mkdir -p dist
+          apk="dist/DotWidget-$tag.apk"
+          "$tools/zipalign" -P 16 -f 4 "$source" "$aligned"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias dotwidget --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out "$apk" "$aligned"
+          actual=$("$tools/apksigner" verify --verbose --print-certs "$apk" | tee /dev/stderr | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          expected=$(printf '%s' "$CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$actual" == "$expected" && "$actual" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Signing certificate mismatch"; exit 1; }
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists; never replacing APK."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [[ -n "$previous" ]]; then
+            gh release download "$previous" --pattern 'DotWidget-*.apk' --dir "$prevdir"
+            prev=$(find "$prevdir" -name '*.apk' -type f -print -quit)
+            prev_cert=$("$tools/apksigner" verify --print-certs "$prev" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            prev_code=$("$tools/aapt" dump badging "$prev" | sed -n "s/^package: .*versionCode='\([^']*\)'.*/\1/p")
+            [[ "$prev_cert" == "$actual" ]] || { echo "::error::Previous release signature differs"; exit 1; }
+            [[ "$prev_code" =~ ^[0-9]+$ ]] && (( code > prev_code )) || { echo "::error::versionCode must increase"; exit 1; }
+          fi
+          printf '%s\n' "$actual" > dist/SIGNING-CERT-SHA256.txt
+          (cd dist && sha256sum "DotWidget-$tag.apk" > SHA256SUMS.txt)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.apk.outputs.publish == 'true'
+        with:
+          name: DotWidget-${{ steps.apk.outputs.tag }}
+          path: dist/
+          if-no-files-found: error
+      - name: Publish permanent signed release
+        if: steps.apk.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.apk.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Dot Widget $TAG" --notes "Permanent signing key. Subsequent releases preserve the signing certificate and increase versionCode. v0.1.0 used a temporary debug key and requires a one-time reinstall."
